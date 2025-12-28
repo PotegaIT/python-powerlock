@@ -99,3 +99,8 @@ If you have any questions or need support, please contact [me](mailto:potegagreg
 ## Website
 🌐 **Official website:** [powerlock.potegait.com](https://powerlock.potegait.com)
 
+## Author
+
+**Greg / PotegaIT:**
+[potegait.com](https://potegait.com)
+
