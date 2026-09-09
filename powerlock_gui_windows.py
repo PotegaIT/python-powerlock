@@ -9,11 +9,37 @@ from utils.file_utils import generate_report
 from utils.help import print_info_gui, PROGRAM_VERSION
 import uuid
 
+class Tooltip:
+    def __init__(self, widget, text):
+        self.widget = widget
+        self.text = text
+        self.tooltip_window = None
+        self.widget.bind("<Enter>", self.show_tooltip)
+        self.widget.bind("<Leave>", self.hide_tooltip)
+
+    def show_tooltip(self, event=None):
+        if self.tooltip_window:
+            return
+        x, y, _, _ = self.widget.bbox("insert")
+        x += self.widget.winfo_rootx() + 25
+        y += self.widget.winfo_rooty() + 20
+        self.tooltip_window = tw = tk.Toplevel(self.widget)
+        tw.wm_overrideredirect(True)
+        tw.wm_geometry(f"+{x}+{y}")
+        label = tk.Label(tw, text=self.text, justify="left",
+                         background="#ffffe0", relief="solid", borderwidth=1,
+                         font=("tahoma", "8", "normal"))
+        label.pack(ipadx=1)
+
+    def hide_tooltip(self, event=None):
+        if self.tooltip_window:
+            self.tooltip_window.destroy()
+            self.tooltip_window = None
+
 def select_input():
     input_type = input_type_var.get()
-    if input_type == "File":
+    if (input_type == "File"):
         path = filedialog.askopenfilename(filetypes=[("All Files", "*.*")])
-
     else:
         path = filedialog.askdirectory()
     input_path_entry.delete(0, tk.END)
@@ -226,5 +252,17 @@ operation_var.trace_add("write", toggle_confirm_password)
 operation_var.set("Encrypt")
 toggle_confirm_password()
 update_encrypt_title_text()
+
+# Dodaj tooltipy do elementów GUI
+Tooltip(operation_menu, "Select whether to encrypt or decrypt files or directories.")
+Tooltip(input_type_menu, "Choose whether the input is a file or a directory.")
+Tooltip(input_path_entry, "Enter or select the path to the file or directory you want to process.")
+Tooltip(output_path_entry, "Enter or select the path where the output will be saved.")
+Tooltip(password_entry, "Enter the password to encrypt or decrypt the file.")
+Tooltip(confirm_password_entry, "Re-enter the password to confirm (only for encryption).")
+Tooltip(encrypt_title_checkbutton, "Enable this option to encrypt or decrypt file names.")
+Tooltip(generate_report_checkbutton, "Enable this option to generate a report of the operation.")
+Tooltip(skip_validation_checkbutton, "Password should include uppercase and lowercase letters, digits, and special characters.\n "
+                                     "If you don't need a strong password, check this option and enter any password.")
 
 root.mainloop()

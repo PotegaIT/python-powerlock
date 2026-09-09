@@ -12,12 +12,37 @@ from utils.file_utils import generate_report
 from utils.help import print_info_gui, PROGRAM_VERSION
 import uuid 
 
+class Tooltip:
+    def __init__(self, widget, text):
+        self.widget = widget
+        self.text = text
+        self.tooltip_window = None
+        self.widget.bind("<Enter>", self.show_tooltip)
+        self.widget.bind("<Leave>", self.hide_tooltip)
 
+    def show_tooltip(self, event=None):
+        if self.tooltip_window:
+            return
+        x, y, _, _ = self.widget.bbox("insert")
+        x += self.widget.winfo_rootx() + 25
+        y += self.widget.winfo_rooty() + 20
+        self.tooltip_window = tw = tk.Toplevel(self.widget)
+        tw.wm_overrideredirect(True)
+        tw.wm_geometry(f"+{x}+{y}")
+        label = tk.Label(tw, text=self.text, justify="left",
+                         background="#ffffe0", relief="solid", borderwidth=1,
+                         font=("tahoma", "8", "normal"))
+        label.pack(ipadx=1)
+
+    def hide_tooltip(self, event=None):
+        if self.tooltip_window:
+            self.tooltip_window.destroy()
+            self.tooltip_window = None
 
 # Allows the user to select an input file or directory based on the selected input type.
 def select_input():
     input_type = input_type_var.get()
-    if input_type == "File":
+    if (input_type == "File"):
         path = filedialog.askopenfilename()
     else:
         path = filedialog.askdirectory()
@@ -27,7 +52,7 @@ def select_input():
 # Allows the user to select an output directory.
 def select_output():
     input_type = input_type_var.get()
-    if input_type == "File":
+    if (input_type == "File"):
         path = filedialog.askdirectory()
     else:
         path = filedialog.askdirectory()
@@ -37,7 +62,7 @@ def select_output():
 # Manages the visibility of password confirmation fields and options based on the selected operation.
 def toggle_confirm_password(*args):
     """Managing field visibility depending on the selected operation."""
-    if operation_var.get() == "Encrypt":
+    if (operation_var.get() == "Encrypt"):
         # Showing fields for Encrypt operation
         confirm_password_label.grid()
         confirm_password_entry.grid()
@@ -57,7 +82,7 @@ def toggle_confirm_password(*args):
 
 # Updated file title encryption checkbox text.
 def update_encrypt_title_text(*args):
-    if operation_var.get() == "Encrypt":
+    if (operation_var.get() == "Encrypt"):
         encrypt_title_checkbutton.config(text="Encrypt file titles")
     else:
         encrypt_title_checkbutton.config(text="Decrypt file titles")
@@ -73,41 +98,41 @@ def process():
     encrypt_title = encrypt_title_var.get()
     generate_report_flag = generate_report_var.get()
     
-    if not input_path or not output_path or not password:
+    if (not input_path or not output_path or not password):
         custom_messagebox("Error", "All fields are required!")
         return
     
-    if operation == "Encrypt":
-        if password != confirm_password:
+    if (operation == "Encrypt"):
+        if (password != confirm_password):
             custom_messagebox("Error", "Passwords do not match!")
             return
         
-        if not skip_validation and not validate_password_strength(password):
+        if (not skip_validation and not validate_password_strength(password)):
             custom_messagebox("Error", "Password is too weak!")
             return
     
     session_id = str(uuid.uuid4())  # Generating a unique session ID
     
     try:
-        if operation == "Encrypt":
-            if os.path.isdir(input_path):
+        if (operation == "Encrypt"):
+            if (os.path.isdir(input_path)):
                 encrypt_directory(input_path, output_path, password, encrypt_title=encrypt_title)
             else:
                 file_name = os.path.basename(input_path)
-                if encrypt_title:
+                if (encrypt_title):
                     output_file_path = os.path.join(output_path, file_name)
                 else:
                     output_file_path = os.path.join(output_path, file_name + '.enc')
                 encrypt_file(input_path, output_file_path, password, encrypt_title=encrypt_title)
             custom_messagebox("Success", "Encryption completed successfully!")
-            if generate_report_flag:
+            if (generate_report_flag):
                 generate_report("Encrypt", input_path, output_path, session_id=session_id)
         else:
-            if os.path.isdir(input_path):
+            if (os.path.isdir(input_path)):
                 decrypt_directory(input_path, output_path, password, decrypt_title=encrypt_title)
             else:
                 file_name = os.path.basename(input_path)
-                if encrypt_title:
+                if (encrypt_title):
                     with open(input_path, 'rb') as f:
                         salt = f.read(16)
                     key, _ = derive_key(password, salt)
@@ -117,12 +142,12 @@ def process():
                         custom_messagebox("Error", f"Failed to decrypt file title: {e}")
                         return
                 else:
-                    if file_name.endswith('.enc'):
+                    if (file_name.endswith('.enc')):
                         file_name = file_name[:-4]
                 output_file_path = os.path.join(output_path, file_name)
                 decrypt_file(input_path, output_file_path, password, decrypt_title=encrypt_title)
             custom_messagebox("Success", "Decryption completed successfully!")
-            if generate_report_flag:
+            if (generate_report_flag):
                 generate_report("Decrypt", input_path, output_path, session_id=session_id)
     except ValueError as e:
         custom_messagebox("Error", "Incorrect password!")
@@ -273,6 +298,18 @@ operation_var.trace_add("write", toggle_confirm_password)
 operation_var.set("Encrypt")
 toggle_confirm_password()
 update_encrypt_title_text()
+
+# Dodaj tooltipy do elementów GUI
+Tooltip(operation_menu, "Select whether to encrypt or decrypt files or directories.")
+Tooltip(input_type_menu, "Choose whether the input is a file or a directory.")
+Tooltip(input_path_entry, "Enter or select the path to the file or directory you want to process.")
+Tooltip(output_path_entry, "Enter or select the path where the output will be saved.")
+Tooltip(password_entry, "Enter the password to encrypt or decrypt the file.")
+Tooltip(confirm_password_entry, "Re-enter the password to confirm (only for encryption).")
+Tooltip(encrypt_title_checkbutton, "Enable this option to encrypt or decrypt file names.")
+Tooltip(generate_report_checkbutton, "Enable this option to generate a report of the operation.")
+Tooltip(skip_validation_checkbutton, "Password should include uppercase and lowercase letters, digits, and special characters.\n "
+                                     "If you don't need a strong password, check this option and enter any password.")
 
 root.mainloop()
 
