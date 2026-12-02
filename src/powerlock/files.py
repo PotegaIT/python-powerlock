@@ -79,22 +79,17 @@ class _TempOutput:
             pass
 
 
-def encrypt_reader(
+def _encrypt_to_temp(
     fin: BinaryIO,
     size: int,
     name: str,
     dst: PathLike,
     password: str,
-    *,
-    hide_name: bool = False,
-    overwrite: bool = False,
-    kdf: KdfParams = KdfParams(),
-    chunk_log2: int = DEFAULT_CHUNK_LOG2,
-) -> Path:
-    """Encrypt ``size`` bytes read from ``fin`` into a v3 file and return the path written.
-
-    ``name`` is the original file name (stored only with ``hide_name``).
-    """
+    hide_name: bool,
+    kdf: KdfParams,
+    chunk_log2: int,
+) -> "tuple[_TempOutput, Path]":
+    """Encrypt into a temporary file next to the destination; the caller commits it."""
     dst_path = Path(dst)
     if hide_name:
         dst_path = dst_path.parent / (secrets.token_hex(8) + SUFFIX)
@@ -116,11 +111,41 @@ def encrypt_reader(
         written = encrypt_stream(fin, out.file, header, key, metadata=metadata)
         if written != size:
             raise PowerlockError("The input changed while it was being encrypted")
+    except BaseException:
+        out.discard()
+        raise
+    return out, dst_path
+
+
+def _commit(out: "_TempOutput", dst_path: Path, overwrite: bool) -> Path:
+    try:
         out.commit(dst_path, overwrite)
     except BaseException:
         out.discard()
         raise
     return dst_path
+
+
+def encrypt_reader(
+    fin: BinaryIO,
+    size: int,
+    name: str,
+    dst: PathLike,
+    password: str,
+    *,
+    hide_name: bool = False,
+    overwrite: bool = False,
+    kdf: KdfParams = KdfParams(),
+    chunk_log2: int = DEFAULT_CHUNK_LOG2,
+) -> Path:
+    """Encrypt ``size`` bytes read from ``fin`` into a v3 file and return the path written.
+
+    ``name`` is the original file name (stored only with ``hide_name``).
+    """
+    out, dst_path = _encrypt_to_temp(
+        fin, size, name, dst, password, hide_name, kdf, chunk_log2
+    )
+    return _commit(out, dst_path, overwrite)
 
 
 def encrypt_file(
@@ -143,17 +168,11 @@ def encrypt_file(
         raise FileNotFoundError(str(src_path))
     size = src_path.stat().st_size
     with open(src_path, "rb") as fin:
-        return encrypt_reader(
-            fin,
-            size,
-            src_path.name,
-            dst,
-            password,
-            hide_name=hide_name,
-            overwrite=overwrite,
-            kdf=kdf,
-            chunk_log2=chunk_log2,
+        out, dst_path = _encrypt_to_temp(
+            fin, size, src_path.name, dst, password, hide_name, kdf, chunk_log2
         )
+    # The source is closed here: Windows cannot replace a file that is still open.
+    return _commit(out, dst_path, overwrite)
 
 
 class _HashSink:

@@ -71,8 +71,12 @@ def check_rel(path: str) -> str:
 
 
 def _inside(child: Path, parent: Path) -> bool:
-    c, p = os.path.realpath(child), os.path.realpath(parent)
-    return os.path.commonpath([c, p]) == p
+    c = os.path.normcase(os.path.realpath(child))
+    p = os.path.normcase(os.path.realpath(parent))
+    try:
+        return os.path.commonpath([c, p]) == p
+    except ValueError:  # Windows: paths on different drives cannot be nested
+        return False
 
 
 def _prepare_destination(dst: Path) -> None:

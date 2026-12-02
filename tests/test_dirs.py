@@ -235,3 +235,14 @@ def test_not_a_powerlock_directory(tmp_path, password):
 def test_check_rel_accepts_normal_paths():
     assert check_rel("a/b/c.txt") == "a/b/c.txt"
     assert check_rel("zażółć/gęślą.txt")
+
+
+def test_inside_does_not_fail_across_drives(monkeypatch, tmp_path):
+    # On Windows os.path.commonpath raises ValueError for paths on different drives.
+    from powerlock import dirs
+
+    def boom(paths):
+        raise ValueError("Paths don't have the same drive")
+
+    monkeypatch.setattr(dirs.os.path, "commonpath", boom)
+    assert dirs._inside(tmp_path / "a", tmp_path / "b") is False
