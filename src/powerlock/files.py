@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import io
 import os
 import secrets
 import tempfile
@@ -77,6 +79,50 @@ class _TempOutput:
             pass
 
 
+def encrypt_reader(
+    fin: BinaryIO,
+    size: int,
+    name: str,
+    dst: PathLike,
+    password: str,
+    *,
+    hide_name: bool = False,
+    overwrite: bool = False,
+    kdf: KdfParams = KdfParams(),
+    chunk_log2: int = DEFAULT_CHUNK_LOG2,
+) -> Path:
+    """Encrypt ``size`` bytes read from ``fin`` into a v3 file and return the path written.
+
+    ``name`` is the original file name (stored only with ``hide_name``).
+    """
+    dst_path = Path(dst)
+    if hide_name:
+        dst_path = dst_path.parent / (secrets.token_hex(8) + SUFFIX)
+
+    header = Header(
+        KDF_ARGON2ID,
+        FLAG_METADATA if hide_name else 0,
+        chunk_log2,
+        os.urandom(SALT_SIZE),
+        os.urandom(NONCE_PREFIX_SIZE),
+        kdf,
+    )
+    key = derive_key(header, password)
+    metadata = encode_metadata(name, size) if hide_name else None
+
+    out = _TempOutput(dst_path.parent)
+    try:
+        out.file.write(header.encode())
+        written = encrypt_stream(fin, out.file, header, key, metadata=metadata)
+        if written != size:
+            raise PowerlockError("The input changed while it was being encrypted")
+        out.commit(dst_path, overwrite)
+    except BaseException:
+        out.discard()
+        raise
+    return dst_path
+
+
 def encrypt_file(
     src: PathLike,
     dst: PathLike,
@@ -92,36 +138,49 @@ def encrypt_file(
     With ``hide_name`` the original name is stored inside the encrypted file and the
     output gets a random name ``<16 hex>.plk`` in the directory of ``dst``.
     """
-    src_path, dst_path = Path(src), Path(dst)
+    src_path = Path(src)
     if not src_path.is_file():
         raise FileNotFoundError(str(src_path))
     size = src_path.stat().st_size
-    if hide_name:
-        dst_path = dst_path.parent / (secrets.token_hex(8) + SUFFIX)
+    with open(src_path, "rb") as fin:
+        return encrypt_reader(
+            fin,
+            size,
+            src_path.name,
+            dst,
+            password,
+            hide_name=hide_name,
+            overwrite=overwrite,
+            kdf=kdf,
+            chunk_log2=chunk_log2,
+        )
 
-    header = Header(
-        KDF_ARGON2ID,
-        FLAG_METADATA if hide_name else 0,
-        chunk_log2,
-        os.urandom(SALT_SIZE),
-        os.urandom(NONCE_PREFIX_SIZE),
-        kdf,
-    )
-    key = derive_key(header, password)
-    metadata = encode_metadata(src_path.name, size) if hide_name else None
 
-    out = _TempOutput(dst_path.parent)
-    try:
-        out.file.write(header.encode())
-        with open(src_path, "rb") as fin:
-            written = encrypt_stream(fin, out.file, header, key, metadata=metadata)
-        if written != size:
-            raise PowerlockError("The input file changed while it was being encrypted")
-        out.commit(dst_path, overwrite)
-    except BaseException:
-        out.discard()
-        raise
-    return dst_path
+class _HashSink:
+    """Write-only sink that hashes what is written (used to verify without touching disk)."""
+
+    def __init__(self) -> None:
+        self._h = hashlib.sha256()
+
+    def write(self, data: bytes) -> int:
+        self._h.update(data)
+        return len(data)
+
+    def hexdigest(self) -> str:
+        return self._h.hexdigest()
+
+
+def verify_file(path: PathLike, password: str, expected_sha256: str) -> None:
+    """Decrypt a v3 file into a hash and compare it; raise :class:`PowerlockError` on mismatch."""
+    with open(path, "rb") as fin:
+        header = read_header(fin)
+        if header.kdf_id != KDF_ARGON2ID:
+            raise FormatError("Not a standalone file")
+        key = derive_key(header, password)
+        sink = _HashSink()
+        decrypt_stream(fin, sink, header, key)  # type: ignore[arg-type]
+    if sink.hexdigest() != expected_sha256:
+        raise PowerlockError("Verification failed: decrypted data differs from the source")
 
 
 def is_v3_file(path: PathLike) -> bool:
@@ -201,3 +260,42 @@ def _decrypt_legacy(
         out.discard()
         raise
     return final
+
+
+def migrate_file(
+    src: PathLike,
+    dst: PathLike,
+    password: str,
+    *,
+    legacy_encrypted_name: bool = False,
+    hide_name: bool = False,
+    overwrite: bool = False,
+    kdf: KdfParams = KdfParams(),
+    chunk_log2: int = DEFAULT_CHUNK_LOG2,
+) -> Path:
+    """Convert a Powerlock 2.x file into a v3 file; the original is never modified.
+
+    The new file is decrypted again and compared with the source before it is kept.
+    """
+    src_path, dst_path = Path(src), Path(dst)
+    data = src_path.read_bytes()
+    plain = legacy_v2.decrypt_v2(data, password)
+    name = (
+        legacy_v2.decrypt_v2_name(src_path.name, data, password)
+        if legacy_encrypted_name
+        else src_path.name
+    )
+    if name.endswith(".enc") and len(name) > 4:
+        name = name[:-4]
+    if dst_path.is_dir():
+        dst_path = dst_path / (name + SUFFIX)
+    out = encrypt_reader(
+        io.BytesIO(plain), len(plain), name or "file", dst_path, password,
+        hide_name=hide_name, overwrite=overwrite, kdf=kdf, chunk_log2=chunk_log2,
+    )
+    try:
+        verify_file(out, password, hashlib.sha256(plain).hexdigest())
+    except BaseException:
+        out.unlink(missing_ok=True)
+        raise
+    return out

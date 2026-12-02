@@ -136,13 +136,19 @@ Manifest:
   "version": 1,
   "files": [
     {"path": "a/b.txt", "stored": "a/b.txt.plk", "size": 1234}
-  ]
+  ],
+  "dirs": ["a", "pusty-katalog"]
 }
 ```
 
 - `path`: ścieżka względna z `/` jako separatorem, bez `..` i bez ścieżek absolutnych.
 - `stored`: ścieżka pliku zaszyfrowanego względem katalogu wynikowego.
+- `dirs` (opcjonalne, domyślnie puste): wszystkie katalogi względne, w tym puste, żeby można było odtworzyć drzewo. Każdy wpis jest walidowany tak jak `path`.
 - W trybie `-et` struktura katalogów istnieje wyłącznie w manifeście.
+- `size` musi być nieujemną liczbą całkowitą (nie wartością logiczną); `path` i `stored` nie mogą się powtarzać, a `stored` nie może być równe `.powerlock-dir`. Manifest większy niż 64 MiB jest odrzucany.
+- Dowiązania symboliczne i pliki specjalne są pomijane przy szyfrowaniu (nigdy nie są śledzone) i zgłaszane użytkownikowi.
+
+**Atomowość.** Operacja na katalogu jest „wszystko albo nic": wynik powstaje w katalogu tymczasowym obok celu, manifest jest zapisywany jako ostatni, a katalog dopiero wtedy zmienia nazwę na docelową. Cel musi nie istnieć lub być pusty i nie może leżeć wewnątrz katalogu źródłowego. Przy błędzie (zły tag, brak pliku, błędne hasło) nie zostaje ani wynik, ani katalog tymczasowy. Odszyfrowanie działa tak samo.
 
 Przy odszyfrowaniu czytnik: wyprowadza `dirkey` z `.powerlock-dir` i hasła, odszyfrowuje manifest, następnie każdy wpis. Kończy się niezerowym kodem wyjścia, gdy brakuje któregokolwiek pliku z manifestu, rozmiar się nie zgadza lub tag któregoś pliku jest niepoprawny. Pliki nieobecne w manifeście są ignorowane z ostrzeżeniem. Czytnik waliduje każdą `path` jak nazwę w sekcji 5 (żadnego wyjścia poza katalog docelowy, żadnych dowiązań symbolicznych).
 

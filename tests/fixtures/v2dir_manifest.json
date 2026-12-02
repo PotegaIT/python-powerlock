@@ -1,0 +1,8 @@
+{
+  "password": "Test-Pass-123!",
+  "files": {
+    "a.txt": "066d19e06500a8e30152591f115ac191a7337666e6b8dc8bf497a25a0911b73e",
+    "sub/b.bin": "4345361085c730756d843f13849c50a996fe2f1fac3a7ac05fb063bb743a423e",
+    "sub/deeper/c.txt": "0a9882a6d99dd792b9e677745b552cba3d75fd19c516918859d92da4fad748a1"
+  }
+}
