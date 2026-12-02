@@ -1,4 +1,3 @@
-import hashlib
 import json
 import os
 from pathlib import Path
@@ -12,7 +11,6 @@ from powerlock.dirs import (
     decrypt_directory,
     encrypt_directory,
 )
-from powerlock.format import FLAG_METADATA, KDF_ARGON2ID, Header
 from powerlock.stream import encrypt_stream
 
 CHUNK = dict(chunk_log2=16)
@@ -174,6 +172,7 @@ def test_symlinks_are_skipped_not_followed(tree, tmp_path, password, fast_kdf):
 def _forge_manifest(enc: Path, password, fast_kdf, manifest: dict):
     """Write a correctly authenticated manifest with hostile content."""
     import io
+
     from powerlock.kdf import derive_key
 
     old = (enc / MANIFEST_NAME).read_bytes()

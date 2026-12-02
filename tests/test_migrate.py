@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from powerlock import AuthenticationError, FormatError, PowerlockError, decrypt_file, is_v3_file
+from powerlock import AuthenticationError, decrypt_file, is_v3_file
 from powerlock.dirs import (
     decrypt_directory,
     decrypt_legacy_directory,

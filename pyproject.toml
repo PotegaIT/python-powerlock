@@ -18,6 +18,9 @@ dependencies = [
 [project.scripts]
 powerlock = "powerlock.cli:main"
 
+[project.gui-scripts]
+powerlock-gui = "powerlock.gui:main"
+
 [project.optional-dependencies]
 keyring = ["keyring>=24"]
 dev = ["pytest>=8", "ruff>=0.5"]
@@ -39,3 +42,8 @@ pythonpath = ["src"]
 [tool.ruff]
 line-length = 100
 target-version = "py39"
+
+[tool.ruff.lint]
+select = ["F", "I", "B"]
+# KdfParams is a frozen dataclass, so using it as a default argument is safe.
+ignore = ["B008"]

@@ -11,10 +11,11 @@ import shutil
 import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import BinaryIO, Callable, Dict, List, Optional, Tuple
+from typing import BinaryIO, Callable, Dict, List, Tuple
 
 from . import legacy_v2
 from .errors import FormatError, PowerlockError
+from .files import PathLike, _HashSink
 from .format import (
     DEFAULT_CHUNK_LOG2,
     KDF_ARGON2ID,
@@ -25,7 +26,6 @@ from .format import (
     KdfParams,
     read_header,
 )
-from .files import PathLike, _HashSink
 from .kdf import derive_key, hkdf_file_key
 from .stream import decrypt_stream, encrypt_stream
 

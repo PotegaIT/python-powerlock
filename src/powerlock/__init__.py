@@ -6,11 +6,11 @@ from .files import decrypt_file, encrypt_file, is_v3_file
 from .format import KdfParams
 
 __all__ = [
-    "__version__",
     "AuthenticationError",
     "FormatError",
     "KdfParams",
     "PowerlockError",
+    "__version__",
     "decrypt_file",
     "encrypt_file",
     "is_v3_file",

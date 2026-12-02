@@ -1,3 +1,5 @@
+import io
+
 import pytest
 
 from powerlock.errors import FormatError
@@ -12,7 +14,6 @@ from powerlock.format import (
     encode_metadata,
     read_header,
 )
-import io
 
 SALT = bytes(range(16))
 PREFIX = bytes(range(100, 107))

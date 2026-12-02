@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 from typing import List, Optional
 
-from . import __version__, dirs, files, legacy_v2
+from . import __version__, dirs, files
 from .errors import AuthenticationError, FormatError, PowerlockError
 from .format import KdfParams, read_header
 from .passwords import PasswordError, password_problems, read_password

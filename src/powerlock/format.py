@@ -108,7 +108,7 @@ class Header:
         return out + self.salt + self.nonce_prefix
 
     @classmethod
-    def decode(cls, data: bytes) -> "Header":
+    def decode(cls, data: bytes) -> Header:
         if len(data) < PREFIX_LEN:
             raise FormatError("File too short")
         magic, kdf_id, flags, chunk_log2, reserved = _PREFIX.unpack_from(data)
