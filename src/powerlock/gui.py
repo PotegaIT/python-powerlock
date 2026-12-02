@@ -5,6 +5,7 @@ from __future__ import annotations
 import queue
 import threading
 import tkinter as tk
+from pathlib import Path
 from tkinter import filedialog, ttk
 
 from . import __version__
@@ -17,7 +18,7 @@ class App:
         self.root = root
         root.title(f"Powerlock {__version__}")
         root.resizable(False, False)
-        self.results: queue.Queue[tuple[bool, str]] = queue.Queue()
+        self.results: "queue.Queue[tuple[bool, str]]" = queue.Queue()
 
         self.op = tk.StringVar(value=ENCRYPT)
         self.source = tk.StringVar()
@@ -157,8 +158,21 @@ class App:
         self.pw2.delete(0, tk.END)
 
 
+def _set_icon(root: tk.Tk) -> None:
+    """Use the Powerlock icon for the window (the menu entry gets it from the .desktop file)."""
+    icon = Path(__file__).with_name("powerlock.png")
+    try:
+        image = tk.PhotoImage(file=str(icon))
+        root.iconphoto(True, image)
+        root._powerlock_icon = image  # type: ignore[attr-defined]  # keep a reference
+    except tk.TclError:
+        pass  # a missing or unreadable icon must never stop the program
+
+
 def main() -> None:
-    root = tk.Tk()
+    # className "powerlock" gives the window the class "Powerlock" (matches StartupWMClass).
+    root = tk.Tk(className="powerlock")
+    _set_icon(root)
     App(root)
     root.mainloop()
 

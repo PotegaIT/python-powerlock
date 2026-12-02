@@ -35,6 +35,9 @@ version = { attr = "powerlock.__about__.__version__" }
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+powerlock = ["powerlock.png"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
