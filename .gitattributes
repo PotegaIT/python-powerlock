@@ -1,0 +1,5 @@
+# Binary fixtures and encrypted files must never be line-ending converted.
+tests/fixtures/** binary
+*.plk binary
+*.enc binary
+.powerlock-dir binary

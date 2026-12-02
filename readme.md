@@ -1,106 +1,102 @@
-# PowerLock
+# Powerlock
 
-PowerLock is a tool for encrypting and decrypting files and directories using the AES-256 algorithm in CBC mode with additional HMAC for data integrity.
+Powerlock encrypts and decrypts files and whole directories with a password. It has a simple graphical interface and a command line tool, and runs on Linux and Windows.
 
-## Table of Contents
-- [Features](#features)
-- [Requirements](#requirements)
-- [Installation](#installation)
-  - [Linux](#installation-linux)
-  - [Windows](#installation-windows)
-- [Usage](#usage)
-- [License](#license)
-- [Contact](#contact)
+> **Version 3.0 is in development.** It uses a new file format (v3) that is **not compatible** with Powerlock 2.x files for writing, but 2.x files can still be decrypted and converted. See [Migrating from 2.x](#migrating-from-2x).
 
 ## Features
-- **Secure file and directory encryption** using AES-256-CBC.
-- **Key generation** based on user password and salt using PBKDF2-HMAC-SHA256.
-- **Data integrity verification** via HMAC-SHA256.
-- **File attribute handling** (read-only mode, preventing modifications and deletion).
-- **Recursive encryption and decryption of directories**.
-- **Unit tests** ensuring correct functionality.
 
-## Requirements
-- Python 3.8+
-- Libraries: `cryptography`, `unittest`, `os`, `shutil`, `getpass`, `logging`, `hmac`, `hashlib`, `tempfile`, `ctypes`, `re`, `keyring`
+- **AES-256-GCM** authenticated encryption in 1 MiB chunks, so large files are streamed and any change to a file is detected.
+- **Argon2id** key derivation from your password (memory-hard, resistant to GPU cracking).
+- **Directory encryption** with one password prompt for the whole tree, including empty folders.
+- **Hidden file names** (optional): names are stored inside the encrypted data, files get random names.
+- **Safe writes**: output is created atomically; a wrong password or a damaged file never leaves partial output behind.
+- **Migration** of files and directories made by Powerlock 2.x.
+- The format is documented in [docs/FORMAT.md](docs/FORMAT.md).
 
 ## Installation
 
-### Installation Linux
-PowerLock is distributed as a .deb package for easy installation, but it must be run from the terminal.
+### Linux (Debian, Ubuntu)
 
-1. Download the PowerLock package for Linux. 
-2. Install using:
-   ```sh
-   sudo dpkg -i powerlock_2.0.1.deb
-   ```
-3. Verify installation:
-   ```sh
-   powerlock --help
-   ```
+Download the `.deb` package and install it (this also installs the needed system libraries):
 
-### Installation Windows
-1. Download the PowerLock GUI installer (e.g., `PowerLock_GUI_Setup.exe`) from the official website.
-2. Run the installer by double-clicking the downloaded file.
-3. Follow the installation wizard to complete the setup.
-4. Once installed, you can launch PowerLock GUI from the Start Menu or by searching for "PowerLock" in the Windows search bar.
-5. To verify the installation, open the program and ensure the GUI loads correctly.
+```sh
+sudo apt install ./powerlock_3.0.0_all.deb
+powerlock --version
+```
 
-Alternatively, you can still use the command-line version:
-1. Download the PowerLock executable (`powerlock.exe`).
-2. Move the file to a convenient location (e.g., `C:\PowerLock`).
-3. Open a Command Prompt (Win + R, type `cmd`, and press Enter).
-4. Navigate to the folder where PowerLock is stored:
-   ```sh
-   cd C:\PowerLock\
-   ```
-5. Run the program with:
-   ```sh
-   powerlock --help
-   ```
+The graphical interface is started with `powerlock-gui` or from the application menu.
+
+### Windows
+
+Download `Powerlock-3.0.0-setup.exe`, run it and follow the wizard. Start **Powerlock** from the Start menu. The command line tool is installed as `powerlock-cli.exe`.
+
+Releases are published on the [website](https://powerlock.potegait.com) and on GitHub together with a `SHA256SUMS` file for verifying downloads.
+
+### From source
+
+Requires Python 3.9 or newer.
+
+```sh
+git clone https://github.com/PotegaIT/python-powerlock.git
+cd python-powerlock
+python3 -m venv .venv && . .venv/bin/activate
+pip install -e ".[dev]"
+```
 
 ## Usage
 
-### Using PowerLock GUI on Linux
-PowerLock also provides a graphical user interface (GUI) for easier usage. To launch the GUI, simply run the following command in your terminal:
+### Graphical interface
 
-   ```sh
-   powerlock-gui
-   ```
+Choose *Encrypt* or *Decrypt*, pick the input file or folder and the folder to save to, enter the password and press **Start**. Passwords for new encryption must be at least 12 characters long (there is an option to allow shorter ones).
 
-This will open the PowerLock GUI, where you can easily select files or directories to encrypt or decrypt, set passwords, and configure additional options.
+### Command line
 
-### Command-Line Usage
-Using PowerLock via the command line is simple. You can encrypt or decrypt files and directories with a single command.
+```sh
+powerlock encrypt  file.pdf  out/file.pdf.plk      # encrypt a file
+powerlock decrypt  out/file.pdf.plk  restored.pdf   # decrypt it
+powerlock encrypt  my-folder  my-folder.plk         # encrypt a directory
+powerlock decrypt  my-folder.plk  restored-folder   # decrypt a directory
+powerlock info     file.pdf.plk                     # show header information
+```
 
-Encrypt a file:
-   ```sh
-   powerlock -e file.txt file.txt.enc
-   ```
-Encrypt a directory:
-   ```sh
-   powerlock -e folder folder.enc
-   ```
-Decrypt a file:
-   ```sh
-   powerlock -d file.txt.enc file.txt
-   ```
-Decrypt a directory:
-   ```sh
-   powerlock -d folder.enc folder
-   ```
+Useful options: `--hide-names` (hide original names), `--force` (overwrite an existing file), `--password-stdin` or `--password-file FILE` (non-interactive use), `--allow-weak` (accept a short password). The old 2.x flags `-e`, `-d`, `-et`, `-dt` still work.
+
+Exit codes: `0` success, `1` general error, `2` wrong password or damaged file, `3` wrong usage.
+
+### Migrating from 2.x
+
+```sh
+powerlock migrate old/file.enc new/file.plk             # one file
+powerlock migrate old-folder new-folder                 # a directory
+powerlock migrate old-folder new-folder --legacy-names  # if 2.x file names were encrypted
+```
+
+The new files are decrypted again and compared with the source before they are kept. Your originals are never changed or deleted.
+
+## Security notes
+
+- Keep your password safe: **without it the data cannot be recovered.**
+- File names and the directory structure are visible unless you use *hide names*. File sizes are always visible.
+- Symbolic links inside directories are skipped (and reported), never followed.
+- The v3 format specification has not yet had an independent review. Do not rely on it as the only copy of important data.
+
+## Development
+
+```sh
+pytest -q            # tests
+ruff check src tests # lint
+packaging/deb/build.sh        # Debian package (needs dpkg-deb)
+packaging\windows\build.ps1   # Windows installer (needs Inno Setup)
+```
 
 ## License
-This project is licensed under the Apache 2.0 License. See the [LICENSE](LICENSE) file for details.
+
+Apache License 2.0. See [LICENSE](LICENSE).
 
 ## Contact
-If you have any questions or need support, please contact [me](mailto:potegagreg@gmail.com).
 
-## Website
-🌐 **Official website:** [powerlock.potegait.com](https://powerlock.potegait.com)
+Questions and support: [contact@potegait.com](mailto:contact@potegait.com).
+Website: [powerlock.potegait.com](https://powerlock.potegait.com)
 
-## Author
-
-**Greg / PotegaIT:**
-[potegait.com](https://potegait.com)
-
+**Potega IT** · [potegait.com](https://potegait.com)

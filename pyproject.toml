@@ -1,0 +1,52 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "powerlock"
+dynamic = ["version"]
+description = "Encrypt and decrypt files and directories with AES-256-GCM and Argon2id."
+readme = "readme.md"
+license = { text = "Apache-2.0" }
+requires-python = ">=3.9"
+authors = [{ name = "Greg Potega" }]
+dependencies = [
+    "cryptography>=41",
+    "argon2-cffi>=21.3",
+]
+
+[project.scripts]
+powerlock = "powerlock.cli:main"
+
+[project.gui-scripts]
+powerlock-gui = "powerlock.gui:main"
+
+[project.optional-dependencies]
+keyring = ["keyring>=24"]
+dev = ["pytest>=8", "ruff>=0.5"]
+
+[project.urls]
+Homepage = "https://powerlock.potegait.com"
+Source = "https://github.com/gregpotega/powerlock"
+
+[tool.setuptools.dynamic]
+version = { attr = "powerlock.__about__.__version__" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+powerlock = ["powerlock.png"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py39"
+
+[tool.ruff.lint]
+select = ["F", "I", "B"]
+# KdfParams is a frozen dataclass, so using it as a default argument is safe.
+ignore = ["B008"]
