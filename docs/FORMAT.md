@@ -57,7 +57,7 @@ Nagłówek ma dwie postacie, zależnie od pola `kdf_id`. Wspólny prefiks (8 baj
 
 Klucz pliku: `key = Argon2id(password, salt, m_kib, t, p, outlen = 32)` (wersja 0x13, RFC 9106).
 
-Domyślne parametry przy zapisie: `m_kib = 65536` (64 MiB), `t = 3`, `p = 4` (drugie zalecenie RFC 9106). Zapisujący POWINIEN podnosić je w nowych wydaniach, nie obniżać.
+Domyślne parametry przy zapisie: `m_kib = 65536` (64 MiB), `t = 3`, `p = 4` (drugie zalecenie RFC 9106). Zapisujący powinien podnosić je w nowych wydaniach, nie obniżać.
 
 ### 3.2 Nagłówek dla `kdf_id = 2` (31 bajtów)
 
@@ -70,15 +70,15 @@ Klucz pliku: `key = HKDF-SHA256(ikm = dirkey, salt = file_salt, info = "powerloc
 
 ### 3.3 Walidacja nagłówka przez czytnik
 
-Czytnik MUSI odrzucić plik (bez próby deszyfrowania), gdy: `magic` się nie zgadza, `kdf_id` jest nieznany, ustawiony jest nieznany bit `flags`, `reserved != 0`, `chunk_log2` poza 16–24, albo plik jest krótszy niż nagłówek.
+Czytnik MUSI odrzucić plik (bez próby deszyfrowania), gdy: `magic` się nie zgadza, `m_kib < 8 × p` (wymóg Argon2), `kdf_id` jest nieznany, ustawiony jest nieznany bit `flags`, `reserved != 0`, `chunk_log2` poza 16–24, albo plik jest krótszy niż nagłówek.
 
-Ochrona przed atakiem przez zasoby (parametry pochodzą z niezaufanego pliku): czytnik MUSI odrzucić `m_kib > 1 048 576` (1 GiB), `t > 10` lub `p > 16`. Czytnik POWINIEN ostrzec, gdy `m_kib < 19 456` (19 MiB) lub `t < 2` (słabsze niż minimum OWASP), ale nie odmawia, bo to nie szkodzi nikomu poza autorem takiego pliku.
+Ochrona przed atakiem przez zasoby (parametry pochodzą z niezaufanego pliku): czytnik MUSI odrzucić `m_kib > 1 048 576` (1 GiB), `t > 10` lub `p > 16`. Czytnik powinien ostrzec, gdy `m_kib < 19 456` (19 MiB) lub `t < 2` (słabsze niż minimum OWASP), ale nie odmawia, bo to nie szkodzi nikomu poza autorem takiego pliku.
 
 ## 4. Bloki
 
 Dane są dzielone na bloki jawnego tekstu po `2^chunk_log2` bajtów. Każdy blok jest szyfrowany osobno AES-256-GCM i zapisywany jako `ciphertext || tag` (długość jawnego tekstu + 16).
 
-**Reguły długości.** Wszystkie bloki oprócz ostatniego mają dokładnie pełny rozmiar. Ostatni blok ma od 0 do pełnego rozmiaru bajtów. Pusty blok jest dozwolony wyłącznie jako jedyny blok danych pustego pliku; plik, którego długość jest wielokrotnością rozmiaru bloku, kończy się pełnym blokiem oznaczonym jako ostatni (bez pustego bloku doklejonego na końcu).
+**Reguły długości.** Blok metadanych (sekcja 5) ma stałą długość. Wszystkie bloki danych oprócz ostatniego mają dokładnie pełny rozmiar. Ostatni blok ma od 0 do pełnego rozmiaru bajtów. Pusty blok jest dozwolony wyłącznie jako jedyny blok danych pustego pliku; plik, którego długość jest wielokrotnością rozmiaru bloku, kończy się pełnym blokiem oznaczonym jako ostatni (bez pustego bloku doklejonego na końcu).
 
 **Nonce bloku** (12 bajtów):
 
@@ -92,13 +92,13 @@ nonce = nonce_prefix (7 B) || counter (4 B, BE) || last (1 B)
 
 **Dane uwierzytelniane (AAD)** każdego bloku: cały nagłówek pliku, bajt w bajt.
 
-Wynik: zmiana dowolnego bajtu nagłówka, bloku, jego kolejności lub liczby bloków psuje tag któregoś bloku. Obcięcie pliku na granicy bloku powoduje, że ostatni odczytany blok nie ma `last = 1`, więc jego tag się nie zgadza.
+Wynik: zmiana dowolnego bajtu nagłówka, bloku, jego kolejności lub liczby bloków psuje tag któregoś bloku. Przy obcięciu pliku na granicy bloku ostatni pozostały blok został zaszyfrowany z `last = 0`, a czytnik, widząc koniec pliku, sprawdza go z `last = 1`, więc jego tag się nie zgadza.
 
-**Ustalanie, który blok jest ostatni (czytnik).** Czytnik czyta kolejne `rozmiar_bloku + 16` bajtów. Blok jest ostatni, jeśli po jego odczytaniu nie ma już żadnych bajtów w pliku lub odczytano mniej niż pełny rozmiar. Czytnik NIE WOLNO ufać żadnemu polu pliku w tej sprawie.
+**Ustalanie, który blok jest ostatni (czytnik).** Czytnik czyta kolejne `rozmiar_bloku + 16` bajtów. Blok jest ostatni, jeśli po jego odczytaniu nie ma już żadnych bajtów w pliku lub odczytano mniej niż pełny rozmiar. Czytnik nie może w tej sprawie ufać żadnemu polu pliku.
 
 ## 5. Metadane (flaga `flags & 1`)
 
-Gdy bit 0 jest ustawiony, blok o `counter = 0` zawiera metadane zamiast danych, a dane zaczynają się od `counter = 1`. Blok metadanych nigdy nie jest ostatni.
+Gdy bit 0 jest ustawiony, blok o `counter = 0` zawiera metadane zamiast danych, a dane zaczynają się od `counter = 1`. Blok metadanych nigdy nie jest ostatni. Ma **zawsze dokładnie 512 bajtów jawnego tekstu** (528 bajtów z tagiem), niezależnie od `chunk_log2`, więc czytnik zna jego długość bez pomocy jakiegokolwiek pola; ukrywa to też długość nazwy.
 
 Jawny tekst bloku metadanych:
 
@@ -107,6 +107,7 @@ Jawny tekst bloku metadanych:
 | 2 (u16) | `name_len`, 1–255 |
 | `name_len` | `name`: oryginalna nazwa pliku, UTF-8, bez separatorów ścieżek |
 | 8 (u64) | `size`: rozmiar jawnego tekstu w bajtach |
+| reszta do 512 | wypełnienie zerami; czytnik MUSI sprawdzić, że są to same zera |
 
 Przy odszyfrowaniu czytnik MUSI: użyć wyłącznie ostatniego składnika nazwy (`basename`), odrzucić nazwy zawierające `/`, `\`, `NUL`, równe `.` lub `..`, zakończyć się błędem, gdy `size` nie zgadza się z liczbą odszyfrowanych bajtów, i nie wolno mu nadpisać istniejącego pliku bez wyraźnego żądania.
 
@@ -114,10 +115,10 @@ Tryb `-et` (ukrywanie nazw): zapis nazwy w metadanych i nazwa pliku wyjściowego
 
 ## 6. Zapis i odczyt: wymagania operacyjne
 
-- **Zapis atomowy.** Wynik zapisywany do pliku tymczasowego w tym samym katalogu co docelowy (uprawnienia 0600), po zakończeniu `fsync`, potem `os.replace`. Istniejący plik docelowy NIE WOLNO nadpisać bez `--force`. Przy błędzie plik tymczasowy jest usuwany.
+- **Zapis atomowy.** Wynik zapisywany do pliku tymczasowego w tym samym katalogu co docelowy (uprawnienia 0600), po zakończeniu `fsync`, potem `os.replace`. Istniejącego pliku docelowego nie wolno nadpisać bez `--force`. Przy błędzie plik tymczasowy jest usuwany.
 - **Odczyt.** Odszyfrowany tekst zapisywany jest do pliku tymczasowego w katalogu docelowym i dopiero po poprawnym zweryfikowaniu ostatniego bloku zmieniana jest jego nazwa. Do czasu weryfikacji ostatniego bloku nie wolno traktować wyniku jako wiarygodnego.
 - **Błędy.** Niepoprawny tag dowolnego bloku, nagłówka lub brak ostatniego bloku to jeden błąd: „złe hasło albo plik uszkodzony”. Komunikat nie rozróżnia przyczyn.
-- **Hasła w pamięci.** Implementacja POWINIEN nie przechowywać hasła dłużej, niż trzeba do wyprowadzenia klucza, i NIE WOLNO zapisywać go na dysku ani w keyringu bez jawnej flagi użytkownika.
+- **Hasła w pamięci.** Implementacja nie powinna przechowywać hasła dłużej, niż trzeba do wyprowadzenia klucza, i nie wolno jej zapisywać go na dysku ani w keyringu bez jawnej flagi użytkownika.
 
 ## 7. Katalogi
 

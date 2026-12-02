@@ -1,0 +1,23 @@
+{
+  "empty.enc": {
+    "password": "Test-Pass-123!",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "size": 0
+  },
+  "one_byte.enc": {
+    "password": "Test-Pass-123!",
+    "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d",
+    "size": 1
+  },
+  "text_4097.enc": {
+    "password": "Test-Pass-123!",
+    "sha256": "de865136a60e7bebd262602c9491b4b961b168d1aef7f12dca67e70289b8f8fb",
+    "size": 4097
+  },
+  "named/WJn-TmQZltQN6lshurLPGA==": {
+    "password": "Test-Pass-123!",
+    "sha256": "65b5e175446281947624f5ea06a9d37673430bd7966042c07dd8409d4763b05b",
+    "size": 29,
+    "original_name": "report.txt.enc"
+  }
+}
