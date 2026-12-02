@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Środowiska wirtualne
+.venv/
+venv/
+env/
+
+# Edytory
+.vscode/
+.idea/
+
+# Budowanie i wydania
+build/
+dist/
+*.deb
+*.exe
+*.spec
+
+# Logi i artefakty programu
+powerlock.log
+powerlock_raport_*.txt
+
+# Lokalne notatki (nie do repozytorium)
+audyt_2_0.txt
+info.txt
