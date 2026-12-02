@@ -30,3 +30,4 @@ powerlock_raport_*.txt
 # Lokalne notatki (nie do repozytorium)
 audyt_2_0.txt
 info.txt
+!packaging/windows/powerlock.spec
